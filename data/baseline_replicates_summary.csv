@@ -1,0 +1,2 @@
+n_replicates,N_per_replicate,master_seed,Go_Go_theory,Go_Go_mean,Go_Go_sd,Go_Go_theory_sd,Go_Go_p2_5,Go_Go_p97_5,Go_Go_min,Go_Go_max
+2000,10000,2026102401,0.1111111111111111,0.11113305,0.0031393933478932514,0.0031426968052735444,0.1052975,0.1177,0.0995,0.1206
