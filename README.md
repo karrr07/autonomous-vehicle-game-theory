@@ -1,99 +1,86 @@
 # Game-Theoretic Modeling of Autonomous Vehicle Interaction at Unsignalized Intersections
 
-This repository contains the Python implementation and reproducible outputs for a stylized, symmetric two-player Game of Chicken model in which each autonomous vehicle chooses **Go** or **Yield**.
+This repository provides the complete, reproducible Python implementation, automated verification tests, generated datasets, and publication figures for:
 
-## Scope and limitations
+> S. Srinivasan, S. Karthikeya, K. V. Rashikaa, and R. Kamali, "Game-Theoretic Modeling of Autonomous Vehicle Interaction at Unsignalized Intersections: A Nash Equilibrium Analysis of the Game of Chicken."
 
-This is a mathematical game-theory model with Monte Carlo sampling. It is **not** a physical traffic simulator and does not estimate real-world collision probability, crash rates, vehicle trajectories, delay, throughput, or safety performance. The payoff parameters are normalized model costs, not values calibrated from traffic observations.
+## Scope and Limitations
 
-## Repository contents
+This repository implements a **static, symmetric, two-player, two-action, one-shot mathematical game** with illustrative, uncalibrated normalized cost parameters (`C`, `D`, `W`). It is **not** a physical traffic simulator and **not** an operational autonomous-vehicle controller. It does **not** estimate physical collision probability, crash severity, vehicle trajectories, acceleration/braking, time-to-collision (TTC), post-encroachment time (PET), delay in seconds, queue length, throughput, or real-world safety performance.
 
-```text
-.
-├── intersection_game_simulation.py   # Model, Monte Carlo simulation, CSV and plot generation
-├── requirements.txt                  # Python dependencies
-├── data/
-│   ├── baseline_results.csv          # Baseline outcome frequencies, counts and chi-square test
-│   └── conflict_penalty_sweep.csv    # Parameter sweep over conflict penalty C
-├── figures/
-│   ├── equilibrium_sweep.png         # Equilibrium Go probability against C
-│   └── monte_carlo_validation.png    # Theoretical vs simulated baseline outcomes
-└── media/
-    └── simulation_demo.mp4           # Optional illustrative demonstration video
+## Mathematical Model
+
+Each vehicle simultaneously chooses **Go (G)** or **Yield (Y)** with the symmetric payoff matrix (negative normalized costs):
+
+| Vehicle A \ Vehicle B | Go | Yield |
+|---|---|---|
+| **Go** | `(-C, -C)` | `(0, -D)` |
+| **Yield** | `(-D, 0)` | `(-W, -W)` |
+
+Under `C > D > 0` and `W > 0`:
+- **Pure-strategy Nash equilibria:** `(Go, Yield)` with payoff `(0, -D)`, and `(Yield, Go)` with payoff `(-D, 0)`.
+- **Symmetric mixed-strategy Nash equilibrium:** each vehicle chooses Go with probability `p* = W / (C - D + W)`.
+- **Joint-action probabilities (independent mixing):** `P(G,G) = p*^2`, `P(G,Y) = P(Y,G) = p*(1 - p*)`, `P(Y,Y) = (1 - p*)^2`.
+- **Expected mixed-equilibrium payoff:** `u* = -p* * C = -CW / (C - D + W)`.
+
+Because the baseline `W = 2 > D = 1` does not satisfy the strict textbook Chicken ranking (`W < D`), the model uses "Chicken" in the broader anti-coordination (Snowdrift / Hawk-Dove) sense.
+
+## Baseline Parameters and Sensitivity Ranges
+
+| Parameter | Baseline | Range / Policy | Type |
+|---|---:|---|---|
+| `C` (conflict penalty) | `5.0` | `[1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 15.0, 20.0]` | Analytical + Monte Carlo (common seed `20261024`) |
+| `D` (yielding cost) | `1.0` | `[0.25, 0.5, 1.0, 2.0, 3.0, 4.0]` | Analytical only |
+| `W` (mutual-waiting cost) | `2.0` | `[0.5, 1.0, 2.0, 3.0, 5.0, 8.0]` | Analytical only |
+| `N` (encounters per run) | `10,000` | `[100, 1000, 10000, 100000, 1000000]` | Convergence check (200 replicates each) |
+| Baseline seed | `20261024` | Fixed PCG64 seed (`np.random.default_rng`) | Baseline & common-random-number `C` sweep |
+| Replicates master seed | `2026102401` | `SeedSequence.spawn(2000)` | 2,000 independent baseline replicates |
+| Convergence master seed | `2026102402` | `SeedSequence.spawn(5)` -> `spawn(200)` | 200 independent replicates per `N` |
+
+## Tested Software Environment
+
+See `environment.txt` and `requirements.txt`:
+- Python `3.14.7`
+- `numpy==2.5.3`
+- `scipy==1.18.1`
+- `matplotlib==3.11.2`
+- `pytest==9.2.0`
+
+## Installation and Execution
+
+```bash
+python -m venv .venv
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# macOS / Linux:
+# source .venv/bin/activate
+
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python intersection_game_simulation.py
+python -m pytest -v
 ```
 
-## Model and baseline parameters
+## Table and Figure Provenance Map
 
-The symmetric mixed-strategy equilibrium probability of choosing Go is
+| Manuscript Item | Generating Function | Output File |
+|---|---|---|
+| Table 4 (baseline results + 95% Wilson CIs + chi-square) | `simulate_baseline()` | `data/baseline_results.csv` |
+| 2,000 baseline replicates (Section 5.3 / 6.1) | `run_baseline_replicates()` | `data/baseline_replicates.csv`, `data/baseline_replicates_summary.csv` |
+| Table 5 (`C` sweep, common seed `20261024`) | `run_conflict_penalty_sweep()` | `data/conflict_penalty_sweep.csv` |
+| Table 6 (`D` and `W` analytical sensitivity) | `run_analytical_dw_sensitivity()` | `data/D_W_sensitivity.csv` |
+| Fig. 2 (`p*` vs `C` and `W`, analytical) | `generate_figures_from_csv()` | `figures/go_probability_sensitivity.png` |
+| Fig. 3 (baseline comparison + 95% Wilson CIs) | `generate_figures_from_csv()` | `figures/baseline_comparison.png` |
+| Fig. 4 (joint-action probabilities vs `C`) | `generate_figures_from_csv()` | `figures/joint_action_sensitivity.png` |
+| Fig. 5 (convergence error, 200 replicates per `N`) | `run_convergence_experiment()` + `generate_figures_from_csv()` | `data/convergence_replicates.csv`, `data/convergence_summary.csv`, `figures/convergence_error.png` |
 
-\[
-p^* = \frac{W}{C-D+W},
-\]
+## Expected Baseline Output
 
-under the parameter conditions \(C>D>0\) and \(W>0\).
+- `p* = 0.333333` (`1/3`)
+- `Go/Go`: `1,053` (`0.1053`, theory `0.1111`)
+- `Go/Yield`: `2,255` (`0.2255`, theory `0.2222`)
+- `Yield/Go`: `2,216` (`0.2216`, theory `0.2222`)
+- `Yield/Yield`: `4,476` (`0.4476`, theory `0.4444`)
+- Pearson chi-square: `3.76415`, `df = 3`, `p = 0.28808`
 
-The baseline values used in the supplied simulation are:
-
-| Parameter | Value | Meaning |
-|---|---:|---|
-| `C` | 5.0 | Cost when both players choose Go |
-| `D` | 1.0 | Cost of yielding while the other player goes |
-| `W` | 2.0 | Cost of mutual yielding |
-| `N` | 10,000 | Monte Carlo trials |
-| `SEED` | 20261024 | Baseline random seed |
-
-The parameter sweep evaluates `C` from 2.0 to 10.0 in increments of 0.5. A deterministic seed is assigned to each sweep value (`SEED + int(C * 100)`).
-
-## Requirements
-
-- Python 3.9 or newer
-- NumPy
-- Matplotlib
-- SciPy
-
-## Reproduce the outputs
-
-1. Clone or download this repository.
-2. Open a terminal in the repository's root directory.
-3. (Recommended) Create and activate a virtual environment.
-4. Install dependencies:
-
-   ```bash
-   python -m pip install -r requirements.txt
-   ```
-
-5. Run the simulation:
-
-   ```bash
-   python intersection_game_simulation.py
-   ```
-
-The script prints the baseline results and writes the CSV files to `data/` and plots to `figures/`. Running it again with the same software environment and seed reproduces the same random samples and outputs.
-
-## Coverage note for manuscript replication
-
-The uploaded source file supplied for preparing this repository implements the baseline Monte Carlo experiment and the conflict-penalty (`C`) sweep. It does not, by itself, implement every additional analysis described in the manuscript (for example, the 2,000-replicate experiment and any separate confidence-interval or `D`/`W` sensitivity analyses). Those analyses should be added and independently checked before describing this repository as a complete reproduction package for every table and figure in the manuscript.
-
-The baseline output generated from the supplied seed is `Yield/Yield = 0.4476` (4,476 of 10,000 trials); the theoretical probability is `0.4444`. If the manuscript body reports `0.444` as the *simulated* frequency, correct that wording/value or clearly identify it as the theoretical probability. The manuscript's table reports the simulated value `0.4476`.
-
-## Statistical test
-
-The script performs a Pearson chi-square goodness-of-fit test comparing the four observed baseline outcome counts with the theoretical probabilities implied by independent play at the equilibrium Go probability. The test has 3 degrees of freedom. This is a check of the Monte Carlo sample against the model's theoretical distribution; it is not a test of real-world traffic safety.
-
-## Reproducibility notes
-
-- Baseline seed: `20261024`.
-- Baseline sample size: `10,000`.
-- Sweep seeds are deterministically derived from the baseline seed and the corresponding `C` value.
-- CSV output includes counts as well as frequencies to make the reported values auditable.
-- The model assumes independent action draws by the two players at the symmetric mixed-strategy probability.
-
-## Citation
-
-If you use this code, please cite the associated manuscript:
-
-> S. Srinivasan, S. Karthikeya, and Rashikaa KV, “Game-Theoretic Modeling of Autonomous Vehicle Interaction at Unsignalized Intersections: A Nash Equilibrium Analysis of the Game of Chicken,” [publication details to be added after publication].
-
-## License
-
-No license has been specified for this repository. Unless a license is added, standard copyright restrictions apply; reuse permissions are not automatically granted.
+This goodness-of-fit test is a numerical consistency check of the Monte Carlo sampling implementation, not empirical validation of real autonomous-vehicle behavior.
